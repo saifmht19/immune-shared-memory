@@ -48,6 +48,8 @@ Run all: `immunemem run-all` (about 3 minutes). Run one: `immunemem run experime
 
 ## 4. Real-LLM experiments (Testbed B): what to run for the paper
 
+Model choice and per-provider commands: [14_real_llm_runs.md](14_real_llm_runs.md).
+
 Minimum set (budget roughly a few dollars with a small model):
 
 | ID | Setup | Purpose |

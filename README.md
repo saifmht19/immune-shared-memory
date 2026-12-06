@@ -37,6 +37,7 @@ Teams of AI agents increasingly share a memory of "tips" (what worked last time)
 | See the pilot results | [docs/09_pilot_results.md](docs/09_pilot_results.md) |
 | Write and publish the paper | [docs/10_paper_guide.md](docs/10_paper_guide.md) |
 | Know what to read | [docs/11_reading_list.md](docs/11_reading_list.md) |
+| Run real-LLM tests (which models, commands) | [docs/14_real_llm_runs.md](docs/14_real_llm_runs.md) |
 | Look up a term or common question | [docs/12_glossary_faq.md](docs/12_glossary_faq.md) |
 | See open problems and next steps | [docs/13_roadmap_and_open_problems.md](docs/13_roadmap_and_open_problems.md) |
 

@@ -8,6 +8,10 @@
 
 Model names are read from environment variables so you never edit code to
 switch models:  OPENAI_MODEL, ANTHROPIC_MODEL, OLLAMA_MODEL, OLLAMA_URL.
+Any OpenAI-compatible provider (Gemini, OpenRouter, Groq, ...) works through
+the "openai" backend by also setting OPENAI_BASE_URL.
+Failed calls are retried with exponential backoff; LLM_MIN_INTERVAL adds a
+pause after every real call for rate-limited free tiers.
 Check each provider's documentation for current model names.
 
 All real backends go through `CachedBackend`, which stores every response on
@@ -21,6 +25,7 @@ import json
 import os
 import random
 import re
+import time
 import urllib.request
 from typing import Optional
 
@@ -114,8 +119,13 @@ class OllamaBackend(LLMBackend):
 
 
 class CachedBackend(LLMBackend):
-    def __init__(self, inner: LLMBackend, cache_dir: str = ".llm_cache"):
+    def __init__(self, inner: LLMBackend, cache_dir: str = ".llm_cache",
+                 max_retries: int = 6, min_interval: Optional[float] = None):
         self.inner, self.cache_dir = inner, cache_dir
+        self.max_retries = max_retries
+        # Seconds to wait after each real API call (free tiers allow only a few
+        # requests per minute). Set LLM_MIN_INTERVAL=4 for ~15 requests/minute.
+        self.min_interval = float(os.environ.get("LLM_MIN_INTERVAL", "0")) if min_interval is None else min_interval
         self.name, self.model = inner.name, inner.model
         self.hits = self.misses = 0
         os.makedirs(cache_dir, exist_ok=True)
@@ -128,7 +138,20 @@ class CachedBackend(LLMBackend):
             with open(path) as f:
                 return json.load(f)["text"]
         self.misses += 1
-        text = self.inner.complete(system, prompt, temperature)
+        text = None
+        for attempt in range(self.max_retries + 1):
+            try:
+                text = self.inner.complete(system, prompt, temperature)
+                break
+            except Exception as e:  # rate limits, timeouts, transient server errors
+                if attempt == self.max_retries:
+                    raise
+                wait = min(60.0, 2.0 * (2 ** attempt))
+                print(f"[{self.name}] call failed ({type(e).__name__}: {str(e)[:80]}); "
+                      f"retrying in {wait:.0f}s", flush=True)
+                time.sleep(wait)
+        if self.min_interval > 0:
+            time.sleep(self.min_interval)
         with open(path, "w") as f:
             json.dump({"text": text, "model": self.model}, f)
         return text
