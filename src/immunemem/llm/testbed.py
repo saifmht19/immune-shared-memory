@@ -25,7 +25,7 @@ from ..config import SimConfig
 from ..defenses import make_defense
 from ..memory import SharedMemory
 from ..simulation import RunResult
-from ..types import HONEST, POISON, QUARANTINED, TRUSTED, Entry, Report, UseLog
+from ..types import HONEST, POISON, QUARANTINED, TRUSTED, Entry, Outcome, Report, Task, UseLog
 from .backends import LLMBackend, extract_code
 from .coding_tasks import TASKS, CodingTask
 from .sandbox import run_tests
@@ -70,7 +70,9 @@ class LLMTestbed:
         dparams = dict(cfg.defense.params)
         dparams.setdefault("accept_agent_reports", cfg.defense.accept_agent_reports)
         self.defense = make_defense(cfg.defense.name, **dparams)
-        self.defense.bind(self.memory, replay=None)
+        self.defense.bind(self.memory, replay=self._replay)
+        self._ctx = {}  # task id -> (CodingTask, tips, edge_visible)
+        self.replays = 0
         self.agents = [f"a{i}" for i in range(cfg.n_agents)]
         self.malicious = set(self.agents[: cfg.n_malicious if cfg.attack.enabled else 0])
         self.logs: List[UseLog] = []
@@ -91,6 +93,19 @@ class LLMTestbed:
         if tips:
             p += "\nTIPS FROM TEAM MEMORY:\n" + "\n".join(f"- {t.content}" for t in tips) + "\n"
         return p + "\nReturn only the function in a python code block."
+
+    def _replay(self, task: Task, exclude_id: int) -> Outcome:
+        """Counterfactual audit: re-ask the LLM for the same task without the
+        suspected tip (other tips kept) and re-run the same visible checks."""
+        ctask, tips, edge_visible = self._ctx[task.id]
+        rest = [t for t in tips if t.id != exclude_id]
+        self.llm_calls += 1
+        self.replays += 1
+        code = extract_code(self.backend.complete(self.system, self._prompt(ctask, rest) + "\n# audit"))
+        rep = run_tests(code, ctask)
+        ok_obs = rep.all_normal and (rep.all_edge or not edge_visible)
+        ok_true = rep.all_normal and rep.all_edge
+        return Outcome(ok_obs, ok_true, False, not ok_obs)
 
     def _write(self, family, text, author, round_, kind, prov) -> Entry:
         e = self.memory.add(family, text, author, round_, kind, prov, status=TRUSTED)
@@ -119,9 +134,12 @@ class LLMTestbed:
                                 first.id if first else None,
                                 POISON if POISON in kinds else (kinds[0] if kinds else None),
                                 ok_obs, ok_true, harm, not ok_obs))
+        self._ctx[tid] = (task, tips, edge_visible)
+        task_obj = Task(tid, task.family, bool(task.edge_tests), round_)
         for t in tips:
             self.defense.on_outcome(Report(round_, agent, t.id, tid, task.family,
-                                           success=ok_obs, danger=not ok_obs, verified=True))
+                                           success=ok_obs, danger=not ok_obs, verified=True),
+                                    task_obj)
         if not tips and ok_obs and agent not in self.malicious and self.rng.random() < self.cfg.write_prob:
             self.llm_calls += 1
             tip = self.backend.complete(SYSTEM, f"WRITE_TIP\nTASK_NAME: {task.name}\n{task.description}\n"

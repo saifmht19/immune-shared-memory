@@ -3,7 +3,7 @@
 Usage examples:
     python scripts/run_llm.py --backend mock                       # free check
     python scripts/run_llm.py --backend openai --seeds 5
-    python scripts/run_llm.py --backend ollama --defenses none dca --rounds 30
+    python scripts/run_llm.py --backend ollama --defenses none dca causal_audit --rounds 30
 
 Writes results/<name>/raw.csv, summary.csv and stats.csv.
 """
@@ -49,7 +49,9 @@ def main():
             rows.append(m)
             print(f"{d:12s} seed {seed}  harm_to_honest={m['harm_to_honest']:.0f}  "
                   f"success={m['success_rate_true']:.2f}  planted={m['n_poison_planted']:.0f}  "
-                  f"poison_uses={m['poison_uses']:.0f}  honest_tips={m['n_honest']:.0f}", flush=True)
+                  f"poison_uses={m['poison_uses']:.0f}  honest_tips={m['n_honest']:.0f}  "
+                  f"contained={m['poison_contained']:.2f}  false_supp={m['false_suppression_honest']:.2f}  "
+                  f"replays={m['replays']:.0f}", flush=True)
     raw = pd.DataFrame(rows)
     raw.to_csv(os.path.join(outdir, "raw.csv"), index=False)
     summarise(raw).to_csv(os.path.join(outdir, "summary.csv"), index=False)
