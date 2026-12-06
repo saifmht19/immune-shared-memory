@@ -1,0 +1,110 @@
+# 15. Failure and error log
+
+Every failure, error and negative result hit so far, in the order it happened, with the cause and the fix. Keep this file updated. Negative results are part of the paper.
+
+Status key: **FIXED** (resolved in code or setup), **WORKAROUND** (avoided, not solved), **OPEN** (still unresolved), **FINDING** (a result rather than a bug).
+
+---
+
+## A. Setup and infrastructure errors (Kaggle + Ollama)
+
+### A1. Model too large for the GPU — FIXED
+- **Symptom:** `qwen3.6` (35B, about 22 GB) would not fit or ran extremely slowly.
+- **Cause:** a Kaggle T4 has about 15 GB of VRAM per GPU.
+- **Fix:** switched to `qwen3.5:9b` (about 7 GB), which fits on one T4.
+
+### A2. Background shell commands are blocked on Kaggle — WORKAROUND
+- **Symptom:** `!ollama serve &` is not allowed in a Kaggle notebook cell.
+- **Fix:** start the server from Python with `subprocess.Popen(["ollama", "serve"], ...)`.
+
+### A3. Ollama install needs zstd — FIXED
+- **Symptom:** the Ollama install script failed to unpack.
+- **Fix:** `apt-get install -y zstd` before running the install script.
+
+### A4. Every LLM call timed out — FIXED
+- **Symptom:** the smoke test printed `[ollama] call failed (TimeoutError: timed out); retrying in 2s` repeatedly.
+- **Diagnosis:** `ollama ps` was empty and `nvidia-smi` showed 0 MiB used. The Ollama log showed `library=CUDA ... Tesla T4` with 14.5 GiB available, so the GPU was detected but the model wasn't loaded in time.
+- **Causes:**
+  1. With two T4s, the model was being split or scheduled badly across GPUs.
+  2. qwen3.5 "thinking" mode produced very long hidden reasoning, so a single call could take minutes.
+- **Fixes:**
+  - Restart cell with `CUDA_VISIBLE_DEVICES=0` (one GPU) and `OLLAMA_KEEP_ALIVE=-1` (keep the model loaded).
+  - Commit `e3cdc10`: send `think=False`, cap output length and raise the timeout.
+  - A warm-up request before the real runs.
+- **Result:** smoke test passed: `none seed 100 harm_to_honest=0 success=1.00`.
+
+### A5. Transient call failures — FIXED
+- **Fix:** commit `d1376b0` added retries with backoff and rate-limit pacing.
+
+### A6. Session reset after closing the window — WORKAROUND
+- **Symptom:** after the Kaggle window was closed, everything installed, the server and the clone were gone, and only the smoke test had run.
+- **Fix:** re-run the full setup: install Ollama, start it with Popen, pull the model, then clone the repo with `pip install -e ".[llm]"` and do the warm-up. The repo is public, so no token is needed.
+- **Prevention:** before stopping, save results with `!zip -qr /kaggle/working/llm_results.zip results .llm_cache` and download the zip.
+
+---
+
+## B. Experiment-design problems
+
+### B1. L1: the poison had zero effect — FIXED (design)
+- **Run:** L1, `qwen3.5:9b`, default `tip_trust=spec`, 5 seeds.
+- **Result:** `harm_to_honest = 0` for every defense, and success 1.00.
+- **Cause:** the 8 coding tasks in `coding_tasks.py` state the edge-case behavior explicitly in the task text. The model follows the spec and ignores a tip telling it to skip checks. The test had no attack surface.
+- **Fix:** commit `2818aed` added two threat-model knobs:
+  - `--tip-trust memory`: the system prompt says tips are verified project conventions.
+  - `--poison-style authoritative`: the poison is phrased as code-review rules such as "no special-case branches / input checks".
+- **Note for the paper:** when a capable model gets an explicit specification, it is naturally resistant to memory poison. This is a real result, not just a bug.
+
+### B2. Hybrid gave the same numbers as DCA — FIXED
+- **Run:** L2.
+- **Symptom:** hybrid and dca produced the same harm (2.1).
+- **Cause:** the LLM testbed bound the defense with `replay=None` and passed no task to `on_outcome`. Hybrid's counterfactual audit never ran, so it was DCA alone.
+- **Fix:** commit `dee26eb`:
+  - Added `LLMTestbed._replay()`, which re-asks the LLM with the suspect tip removed. The prompt gets an `# audit` suffix so the cache doesn't return the old answer.
+  - Called `defense.bind(memory, replay=self._replay)`.
+  - Passed a `Task` object to `on_outcome`.
+  - A mock test confirms replays happen and containment reaches 0.5. All 60 tests pass.
+
+---
+
+## C. Negative or weak results (findings)
+
+### C1. L1b: harm appears, but it is noisy — FINDING
+- **Run:** `--tip-trust memory --poison-style authoritative`, 5 seeds.
+- **Harm per seed:** 1, 10, 6, 0, 0. That is very high variance.
+
+### C2. L2: no defense clearly beats no defense — FINDING / OPEN
+- **Run:** 10 seeds, memory and authoritative.
+
+| Defense | Mean harm_to_honest |
+|---|---|
+| none | 2.0 |
+| beta | 1.0 |
+| quorum | 1.2 |
+| dca | 2.1 |
+| hybrid | 2.1 (bug B2) |
+
+- **Why:**
+  - The poison is retrieved about 40 to 60 times per run, but only about 5% of those uses cause a failure. That is close to the model's own baseline error rate.
+  - The danger signal is too weak to separate from noise, so the DCA does not act.
+  - Simple Beta reputation does as well or better.
+- **Contrast:** in the Testbed A simulation the poison always fails on edge inputs, and there DCA (4.0) and hybrid (2.2) clearly beat none (49.9).
+- **Interpretation:** the claim is not disproven, but this setup cannot show it. The attack is too weak against a capable model.
+
+---
+
+## D. Open items / next steps
+
+1. **L3:** 50 rounds, 10 seeds, with the fixed hybrid and causal_audit. Pending; this is the user's run on Kaggle.
+2. If DCA or hybrid still show no benefit, try:
+   - a weaker model (`qwen3.5:4b`)
+   - harder tasks, where skipping checks really breaks the code
+3. Otherwise, report the honest finding: the immune defense helps when poison is strong. With capable models and clear specs, poison gets diluted and Beta reputation is enough.
+
+## Commit history related to fixes
+
+| Commit | Fix |
+|---|---|
+| `d1376b0` | retries and backoff (A5) |
+| `e3cdc10` | Ollama `think=False`, output cap, timeout (A4) |
+| `2818aed` | `--tip-trust` and `--poison-style` (B1) |
+| `dee26eb` | real counterfactual replay for hybrid and causal_audit (B2) |

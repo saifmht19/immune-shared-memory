@@ -26,6 +26,7 @@ The repository contains the question, the novelty analysis, two testbeds, eight 
 | 10 | [13_roadmap_and_open_problems.md](13_roadmap_and_open_problems.md) | What to do next, in order | 20 min |
 | 11 | [10_paper_guide.md](10_paper_guide.md) | Writing, venues, publishing as a student | 40 min |
 | 12 | [14_real_llm_runs.md](14_real_llm_runs.md) | Which models to test and exact commands | 15 min |
+| 13 | [15_failure_log.md](15_failure_log.md) | Every error, failure and negative result so far, with fixes | 10 min |
 | Any time | [11_reading_list.md](11_reading_list.md), [12_glossary_faq.md](12_glossary_faq.md) | Papers to read; definitions | as needed |
 
 ## The five-step plan (from the project discussion)
