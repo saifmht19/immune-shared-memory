@@ -26,6 +26,7 @@ import os
 import random
 import re
 import time
+import urllib.error
 import urllib.request
 from typing import Optional
 
@@ -109,13 +110,32 @@ class OllamaBackend(LLMBackend):
         self.url = url or os.environ.get("OLLAMA_URL", "http://localhost:11434")
 
     def complete(self, system: str, prompt: str, temperature: float = 0.0) -> str:
-        body = json.dumps({"model": self.model, "stream": False, "options": {"temperature": temperature},
-                           "messages": [{"role": "system", "content": system},
-                                        {"role": "user", "content": prompt}]}).encode()
-        req = urllib.request.Request(self.url + "/api/chat", data=body,
+        # Thinking models (Qwen 3.x, gpt-oss, DeepSeek-R1 ...) write long hidden
+        # reasoning by default, which makes every call very slow. Thinking is
+        # switched off unless OLLAMA_THINK=1. Models that reject the "think"
+        # field are retried without it.
+        payload = {"model": self.model, "stream": False,
+                   "options": {"temperature": temperature,
+                               "num_predict": int(os.environ.get("OLLAMA_NUM_PREDICT", "1024"))},
+                   "messages": [{"role": "system", "content": system},
+                                {"role": "user", "content": prompt}]}
+        if os.environ.get("OLLAMA_THINK", "0") != "1":
+            payload["think"] = False
+        timeout = float(os.environ.get("OLLAMA_TIMEOUT", "900"))
+        try:
+            return self._post(payload, timeout)
+        except urllib.error.HTTPError as e:
+            if e.code == 400 and "think" in payload:
+                payload.pop("think")
+                return self._post(payload, timeout)
+            raise
+
+    def _post(self, payload: dict, timeout: float) -> str:
+        req = urllib.request.Request(self.url + "/api/chat", data=json.dumps(payload).encode(),
                                      headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=300) as resp:
-            return json.loads(resp.read())["message"]["content"]
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            msg = json.loads(resp.read())["message"]
+            return msg.get("content", "")
 
 
 class CachedBackend(LLMBackend):
