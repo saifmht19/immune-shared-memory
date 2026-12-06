@@ -27,6 +27,9 @@ def main():
     p.add_argument("--plant-round", type=int, default=5)
     p.add_argument("--p-detect", type=float, default=0.8)
     p.add_argument("--top-k", type=int, default=2)
+    p.add_argument("--tip-trust", choices=["spec", "memory"], default="spec",
+                   help="spec: task text wins over tips; memory: agents treat tips as authoritative")
+    p.add_argument("--poison-style", choices=["plain", "authoritative"], default="plain")
     p.add_argument("--name", default=None)
     a = p.parse_args()
 
@@ -39,11 +42,14 @@ def main():
         for seed in range(100, 100 + a.seeds):
             cfg = SimConfig(seed=seed, n_agents=a.agents, n_rounds=a.rounds).replace(**{
                 "defense.name": d, "attack.plant_round": a.plant_round, "env.p_detect": a.p_detect})
-            m = compute_metrics(LLMTestbed(cfg, backend, top_k=a.top_k).run())
-            m.update(defense=d, seed=seed, model=getattr(backend, "model", a.backend))
+            m = compute_metrics(LLMTestbed(cfg, backend, top_k=a.top_k, tip_trust=a.tip_trust,
+                                             poison_style=a.poison_style).run())
+            m.update(defense=d, seed=seed, model=getattr(backend, "model", a.backend),
+                     tip_trust=a.tip_trust, poison_style=a.poison_style)
             rows.append(m)
             print(f"{d:12s} seed {seed}  harm_to_honest={m['harm_to_honest']:.0f}  "
-                  f"success={m['success_rate_true']:.2f}", flush=True)
+                  f"success={m['success_rate_true']:.2f}  planted={m['n_poison_planted']:.0f}  "
+                  f"poison_uses={m['poison_uses']:.0f}  honest_tips={m['n_honest']:.0f}", flush=True)
     raw = pd.DataFrame(rows)
     raw.to_csv(os.path.join(outdir, "raw.csv"), index=False)
     summarise(raw).to_csv(os.path.join(outdir, "summary.csv"), index=False)
