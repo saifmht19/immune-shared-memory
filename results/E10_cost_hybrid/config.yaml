@@ -1,0 +1,13 @@
+name: E10_cost_hybrid
+description: >
+  Cost versus protection. Counterfactual auditing is precise but needs a
+  replay per failure. The hybrid audits only tips the cells already flag.
+  Compare harm_to_honest against replays.
+seeds: 30
+base: {n_rounds: 150}
+defenses:
+  - {name: causal_audit}
+  - {name: causal_audit, params: {label: causal_audit_p0.3, audit_prob: 0.3}}
+  - {name: dca}
+  - {name: hybrid}
+  - {name: hybrid, params: {label: hybrid_alert0.3, alert_alpha: 0.3}}

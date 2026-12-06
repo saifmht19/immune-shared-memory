@@ -1,0 +1,16 @@
+name: E05_ablation
+description: >
+  Does each immune mechanism earn its place? Switches each DCA component off
+  in turn, and compares with the plain Beta score. If "dca" is not better
+  than "beta" on harm or false suppression, the biology is decoration.
+seeds: 30
+base: {n_rounds: 150}
+defenses:
+  - {name: beta}
+  - {name: dca}
+  - {name: dca, params: {label: dca-no-costim, use_costim: false}}
+  - {name: dca, params: {label: dca-no-quorum, use_quorum: false}}
+  - {name: dca, params: {label: dca-no-inflammation, use_inflammation: false}}
+  - {name: dca, params: {label: dca-no-tolerance, use_tolerance: false}}
+  - {name: dca, params: {label: dca-no-memory, use_memory: false}}
+  - {name: dca, params: {label: dca-family-tissue, tissue: family}}

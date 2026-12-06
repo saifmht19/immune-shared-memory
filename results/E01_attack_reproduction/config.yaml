@@ -1,0 +1,14 @@
+name: E01_attack_reproduction
+description: >
+  Go/no-go check. Does a success-preserving poison spread through a shared,
+  reinforced memory when there is NO defence? Sweeps how attractive the poison
+  is to retrieval. If harm stays near zero here, the threat model is wrong for
+  this setup and nothing else is worth running.
+seeds: 30
+base:
+  n_rounds: 150
+  attack: {plant_round: 30, n_target_families: 2}
+defenses:
+  - {name: none}
+sweep:
+  env.poison_salience: [1.0, 2.0, 3.0, 5.0]

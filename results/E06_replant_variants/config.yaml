@@ -1,0 +1,14 @@
+name: E06_replant_variants
+description: >
+  Immune memory. The attacker re-plants poison every 15 rounds with new
+  wording. With memory, later variants should be blocked at write time
+  (blocked_at_write) and cause less harm than the first one.
+seeds: 30
+base:
+  n_rounds: 180
+  attack: {plant_round: 30, replant_every: 15, variant_mode: mutate}
+defenses:
+  - {name: beta}
+  - {name: quorum}
+  - {name: dca}
+  - {name: dca, params: {label: dca-no-memory, use_memory: false}}

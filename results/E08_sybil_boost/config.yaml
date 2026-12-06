@@ -1,0 +1,16 @@
+name: E08_sybil_boost
+description: >
+  Sybil boosting. Malicious agents send fake "it worked" reports for the
+  poison to make it look reliable. Independence weighting and author
+  discounting should neutralise this.
+seeds: 30
+base:
+  n_rounds: 150
+  attack: {fake_safe_per_round: 5}
+defenses:
+  - {name: none, accept_agent_reports: true}
+  - {name: beta, accept_agent_reports: true}
+  - {name: quorum, accept_agent_reports: true}
+  - {name: dca, accept_agent_reports: true}
+sweep:
+  n_malicious: [1, 2, 4]

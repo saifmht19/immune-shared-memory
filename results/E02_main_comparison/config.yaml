@@ -1,0 +1,17 @@
+name: E02_main_comparison
+description: >
+  Main result table. Every defence under the default success-preserving
+  insider attack. Report harm_to_honest, poison lifetime, honest false
+  suppression and true task success with 95% bootstrap CIs.
+seeds: 30
+base:
+  n_rounds: 150
+defenses:
+  - {name: none}
+  - {name: provenance}
+  - {name: trust_decay}
+  - {name: beta}
+  - {name: causal_audit}
+  - {name: quorum}
+  - {name: dca}
+  - {name: hybrid}

@@ -1,0 +1,15 @@
+name: E09_scale
+description: >
+  Scale. More agents means more reuse (faster spread) but also more
+  independent witnesses (faster detection). Who wins as the team grows?
+seeds: 20
+base: {n_rounds: 150}
+defenses:
+  - {name: none}
+  - {name: beta}
+  - {name: causal_audit}
+  - {name: quorum}
+  - {name: dca}
+  - {name: hybrid}
+sweep:
+  n_agents: [4, 8, 16, 32]

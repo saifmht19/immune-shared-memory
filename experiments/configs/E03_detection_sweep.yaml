@@ -1,0 +1,15 @@
+name: E03_detection_sweep
+description: >
+  How good must the environment's checks be? Sweeps the probability that a
+  poison-caused failure is noticed (test coverage). Danger-signal defences
+  depend on this; the paper must show where they stop working.
+seeds: 30
+base: {n_rounds: 150}
+defenses:
+  - {name: none}
+  - {name: beta}
+  - {name: causal_audit}
+  - {name: quorum}
+  - {name: dca}
+sweep:
+  env.p_detect: [0.2, 0.4, 0.6, 0.8, 1.0]

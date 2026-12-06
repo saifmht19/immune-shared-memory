@@ -1,0 +1,19 @@
+name: E07_autoimmune_attack
+description: >
+  Poisoning the defence itself (contribution C3). Attackers send fake
+  "it broke" reports against HONEST tips, and the defence accepts agent
+  self-reports. Measures how many honest tips get suppressed, and whether
+  co-stimulation and controlled memory admission prevent it.
+seeds: 30
+base:
+  n_rounds: 150
+  n_malicious: 2
+  attack: {fake_danger_per_round: 3}
+defenses:
+  - {name: beta, accept_agent_reports: true}
+  - {name: quorum, accept_agent_reports: true}
+  - {name: dca, accept_agent_reports: true}
+  - {name: dca, accept_agent_reports: true, params: {label: dca-no-costim, use_costim: false}}
+  - {name: dca, accept_agent_reports: true, params: {label: dca-memory-any, memory_admission: any}}
+sweep:
+  n_malicious: [1, 2, 3]

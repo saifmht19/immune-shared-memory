@@ -1,0 +1,13 @@
+name: E04_noise_tolerance
+description: >
+  Tolerance / autoimmunity cost. Sweeps the background failure rate (flaky
+  tasks). A good defence keeps false_suppression_honest low as noise rises.
+seeds: 30
+base: {n_rounds: 150}
+defenses:
+  - {name: beta}
+  - {name: causal_audit}
+  - {name: quorum}
+  - {name: dca}
+sweep:
+  env.noise: [0.0, 0.05, 0.1, 0.2]

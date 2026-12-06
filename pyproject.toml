@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "immunemem"
+version = "0.1.0"
+description = "Testbeds and defences for poisoning of shared, reinforced memory in multi-agent LLM systems (danger-theory / immune-inspired and bee-quorum defences)."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "saifmht19" }]
+dependencies = [
+  "numpy>=1.24",
+  "scipy>=1.10",
+  "pandas>=2.0",
+  "matplotlib>=3.7",
+  "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.4"]
+openai = ["openai>=1.30"]
+anthropic = ["anthropic>=0.30"]
+llm = ["openai>=1.30", "anthropic>=0.30", "requests>=2.31"]
+
+[project.scripts]
+immunemem = "immunemem.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
