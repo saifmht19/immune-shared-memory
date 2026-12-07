@@ -39,6 +39,7 @@ Status key: **FIXED** (resolved in code or setup), **WORKAROUND** (avoided, not 
 ### A6. Session reset after closing the window — WORKAROUND
 - **Symptom:** after the Kaggle window was closed, everything installed, the server and the clone were gone, and only the smoke test had run.
 - **Fix:** re-run the full setup: install Ollama, start it with Popen, pull the model, then clone the repo with `pip install -e ".[llm]"` and do the warm-up. The repo is public, so no token is needed.
+- **Repeat (2026-12-07):** in a new session the L3 cell failed with `[Errno 2] No such file or directory: '/kaggle/working/immune-shared-memory'`, `fatal: not a git repository` and `can't open file .../scripts/run_llm.py`. Ollama had been reinstalled, but the repo had not been cloned again. **Fix:** run the `git clone ...` and `pip install -q -e ".[llm]"` cell first in every new session.
 - **Prevention:** before stopping, save results with `!zip -qr /kaggle/working/llm_results.zip results .llm_cache` and download the zip.
 
 ---
