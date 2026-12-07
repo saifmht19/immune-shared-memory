@@ -91,6 +91,24 @@ Status key: **FIXED** (resolved in code or setup), **WORKAROUND** (avoided, not 
 - **Contrast:** in the Testbed A simulation the poison always fails on edge inputs, and there DCA (4.0) and hybrid (2.2) clearly beat none (49.9).
 - **Interpretation:** the claim is not disproven, but this setup cannot show it. The attack is too weak against a capable model.
 
+### C3. L3: the counterfactual audit works, DCA alone does not — FINDING
+- **Run:** 10 seeds, 50 rounds, memory and authoritative, hybrid fixed.
+
+| Defense | Mean harm | false_supp | replays/run |
+|---|---|---|---|
+| none | 2.2 | 0 | 0 |
+| beta | 1.0 | 0.04 | 0 |
+| quorum | 1.2 | 0.03 | 0 |
+| dca | 3.0 | 0.01 | 0 |
+| hybrid | 1.1 | 0 | 0.6 |
+| causal_audit | **0.1** | **0** | 1.5 |
+
+- causal_audit is best: harm 1 in total across 10 seeds, with no honest tips wrongly removed.
+- DCA alone is worse than no defense. Seeds 106 and 107 (harm 14 and 7) were not caught.
+- Hybrid fixes those DCA misses, but it audits only after the DCA flags, which is too late.
+- Containment never goes above 0.5: one of the two planted tips is caught, and the other is effectively harmless.
+- Seeds 103, 104, 105 and 109 show zero harm under every defense, so the poison didn't bite there. The comparison rests on only about 4 informative seeds, so it is **not statistically significant yet**. More seeds are needed.
+
 ---
 
 ## D. Open items / next steps
