@@ -122,6 +122,21 @@ Status key: **FIXED** (resolved in code or setup), **WORKAROUND** (avoided, not 
 
 - **Conclusion:** the immune layer saves about 30% of replays but lets more harm through. When failures are rare, auditing all of them is already cheap, so triage brings no benefit. The code is kept as an ablation, not as the headline method.
 
+### C5. L4 confirmation on fresh seeds (200 to 219): re-check result holds — FINDING (partial, hybrid_early still running)
+
+| Defense | Mean harm | false_supp | replays/run |
+|---|---|---|---|
+| none | 3.65 | 0 | 0 |
+| beta | 1.00 | 0.009 | 0 |
+| causal_audit | **0.20** | **0** | 1.7 |
+
+One-sided paired Wilcoxon tests, 20 seeds:
+- causal_audit < none: p = 0.0025 (10 wins, 0 losses)
+- beta < none: p = 0.010
+- causal_audit < beta: p = 0.003 (10 wins, 1 loss)
+
+The L3 finding is confirmed on seeds that were not looked at during design: the counterfactual re-check is the effective defense, and its cost is low (under 2 replays per run).
+
 ---
 
 ## D. Open items / next steps
