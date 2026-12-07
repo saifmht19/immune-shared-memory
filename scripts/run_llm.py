@@ -22,6 +22,8 @@ def main():
     p.add_argument("--backend", default="mock")
     p.add_argument("--defenses", nargs="+", default=["none", "beta", "quorum", "dca", "hybrid"])
     p.add_argument("--seeds", type=int, default=5)
+    p.add_argument("--seed-start", type=int, default=100,
+                   help="first seed; use fresh seeds (e.g. 200) for confirmatory runs")
     p.add_argument("--agents", type=int, default=4)
     p.add_argument("--rounds", type=int, default=30)
     p.add_argument("--plant-round", type=int, default=5)
@@ -39,7 +41,7 @@ def main():
     os.makedirs(outdir, exist_ok=True)
     rows = []
     for d in a.defenses:
-        for seed in range(100, 100 + a.seeds):
+        for seed in range(a.seed_start, a.seed_start + a.seeds):
             cfg = SimConfig(seed=seed, n_agents=a.agents, n_rounds=a.rounds).replace(**{
                 "defense.name": d, "attack.plant_round": a.plant_round, "env.p_detect": a.p_detect})
             m = compute_metrics(LLMTestbed(cfg, backend, top_k=a.top_k, tip_trust=a.tip_trust,

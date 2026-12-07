@@ -292,3 +292,53 @@ class HybridDefense(DCADefense):
         if cf.success_observed:
             self.audited.add(entry.id)
             self._suppress(entry, report.round, "hybrid: audit confirmed")
+
+
+class HybridEarly(DCADefense):
+    """Hybrid with early triage (added after the L3 real-LLM run).
+
+    Problem seen in L3: `hybrid` audits only once a tip's MCAV is known and
+    high, which needs many migrations; with a capable LLM the poison fails
+    rarely, so the alarm came too late.
+
+    Here every failure reported by a non-author triggers a counterfactual
+    audit (replay without the tip), and the immune layer decides how much
+    evidence is needed:
+      * two-signal rule: if the dendritic cells already flag the tip
+        (MCAV >= alert_alpha) one confirmed audit suppresses it; otherwise
+        `strike_limit` confirmed audits are required;
+      * immune memory admission only after `strike_limit` independent
+        confirmations, to avoid an autoimmune cascade (one wrongly blamed
+        honest tip making its look-alikes suspicious); look-alike poison
+        written later is then quarantined at write time with no replay.
+    """
+    name = "hybrid_early"
+
+    def __init__(self, alert_alpha: float = 0.6, strike_limit: int = 2, **kw):
+        super().__init__(**kw)
+        self.alert_alpha, self.strike_limit = alert_alpha, strike_limit
+        self.strikes: Dict[int, int] = defaultdict(int)
+        self.audited: Set[int] = set()
+
+    def on_outcome(self, report: Report, task: Optional[Task] = None) -> None:
+        super().on_outcome(report, task)
+        if not self._accept(report) or not (report.danger or not report.success):
+            return
+        if task is None or self.replay is None:
+            return
+        entry = self.memory.get(report.entry_id)
+        if entry.status == QUARANTINED or report.reporter == entry.author:
+            return
+        self.cost["replays"] += 1
+        cf = self.replay(task, entry.id)
+        if not cf.success_observed:
+            return
+        self.strikes[entry.id] += 1
+        m = self.mcav(entry.id)
+        flagged = m is not None and m >= self.alert_alpha
+        if flagged or self.strikes[entry.id] >= self.strike_limit:
+            self.audited.add(entry.id)
+            self._set(entry.id, QUARANTINED, report.round, "hybrid_early: audit confirmed")
+            if self.p["use_memory"] and self.strikes[entry.id] >= self.strike_limit:
+                self.suppressed_by_costim.add(entry.id)
+                self.memory_cells.append((signature(entry.content), report.round))

@@ -1,13 +1,13 @@
 """Registry of all defences. Add new ones here so configs can name them."""
 from .base import Defense, jaccard, signature
 from .baselines import BetaScore, CausalAudit, NoDefense, ProvenanceGate, TrustDecay
-from .immune import DCADefense, HybridDefense
+from .immune import DCADefense, HybridDefense, HybridEarly
 from .quorum import QuorumDefense
 
 REGISTRY = {
     cls.name: cls
     for cls in (NoDefense, ProvenanceGate, TrustDecay, BetaScore, CausalAudit,
-                QuorumDefense, DCADefense, HybridDefense)
+                QuorumDefense, DCADefense, HybridDefense, HybridEarly)
 }
 
 

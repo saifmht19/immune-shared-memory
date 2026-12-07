@@ -109,6 +109,19 @@ Status key: **FIXED** (resolved in code or setup), **WORKAROUND** (avoided, not 
 - Containment never goes above 0.5: one of the two planted tips is caught, and the other is effectively harmless.
 - Seeds 103, 104, 105 and 109 show zero harm under every defense, so the poison didn't bite there. The comparison rests on only about 4 informative seeds, so it is **not statistically significant yet**. More seeds are needed.
 
+### C4. `hybrid_early` (tuned after L3) did not beat plain causal_audit — FINDING
+- **Idea:** audit every independent failure. The DCA lowers the evidence needed (1 confirmed audit instead of 2) when it flags a tip, and immune memory blocks look-alike poison.
+- **First version:** an autoimmune cascade on the mock backend (false_supp 0.64 to 0.74). One wrongly blamed honest tip went into immune memory, which made its look-alikes suspicious. Fixed by admitting a tip to memory only after 2 independent confirmations.
+- **Second version, mock, 10 fresh seeds (200 to 209):**
+
+| Defense | harm | contained | false_supp | replays |
+|---|---|---|---|---|
+| none | 1.7 | 0.10 | 0 | 0 |
+| causal_audit | **0.8** | 0.55 | 0.18 | 10.4 |
+| hybrid_early | 1.4 | 0.25 | 0.21 | 7.1 |
+
+- **Conclusion:** the immune layer saves about 30% of replays but lets more harm through. When failures are rare, auditing all of them is already cheap, so triage brings no benefit. The code is kept as an ablation, not as the headline method.
+
 ---
 
 ## D. Open items / next steps
